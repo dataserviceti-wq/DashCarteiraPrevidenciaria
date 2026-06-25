@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Carteira Previdenciária | Vinícius Figueiredo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3e;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --teal: #14b8a6;
+    --orange: #f97316;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; padding: 24px; min-height: 100vh; }
+
+  h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 24px; }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .kpi-value { font-size: 1.35rem; font-weight: 700; }
+  .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  .kpi.alert { border-color: var(--red); }
+  .kpi.ok { border-color: var(--green); }
+  .kpi.warn { border-color: var(--yellow); }
+
+  /* Alert Banner */
+  .alert-banner { background: #7f1d1d33; border: 1px solid var(--red); border-radius: 10px; padding: 12px 16px; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; }
+  .alert-banner .icon { font-size: 1.3rem; }
+  .alert-banner .msg { font-size: 0.88rem; }
+  .alert-banner strong { color: var(--red); }
+
+  /* Charts Row */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media (max-width: 700px) { .charts-row { grid-template-columns: 1fr; } }
+  .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .chart-title { font-size: 0.82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; }
+  .chart-wrap { position: relative; }
+
+  /* Projection chart full width */
+  .chart-full { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; }
+
+  /* Desvio bars */
+  .desvio-list { display: flex; flex-direction: column; gap: 10px; }
+  .desvio-item label { font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .desvio-bar-bg { background: #1e2235; border-radius: 4px; height: 8px; overflow: hidden; }
+  .desvio-bar { height: 8px; border-radius: 4px; transition: width 0.5s; }
+
+  /* Table */
+  .table-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 9px 10px; border-bottom: 1px solid #1e2235; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; }
+  .badge-green { background: #14532d55; color: var(--green); }
+  .badge-red { background: #7f1d1d55; color: var(--red); }
+  .badge-yellow { background: #78350f55; color: var(--yellow); }
+
+  /* Suggestions */
+  .suggestions { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; }
+  .sug-title { font-size: 0.82rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; }
+  .sug-item { background: #111827; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .sug-left strong { font-size: 1rem; font-weight: 700; }
+  .sug-left p { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+  .sug-right { text-align: right; white-space: nowrap; }
+  .sug-right .price { font-size: 0.85rem; font-weight: 700; color: var(--blue); }
+  .sug-right .total { font-size: 0.75rem; color: var(--muted); }
+
+  .saldo-row { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .saldo-box { background: #111827; border-radius: 8px; padding: 10px 14px; flex: 1; min-width: 140px; }
+  .saldo-box .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+  .saldo-box .val { font-size: 1rem; font-weight: 700; margin-top: 2px; }
+
+  /* Next Steps */
+  .steps { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; }
+  .step { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1e2235; }
+  .step:last-child { border-bottom: none; }
+  .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step-num.urgent { background: var(--red); }
+  .step-text strong { font-size: 0.88rem; }
+  .step-text p { font-size: 0.77rem; color: var(--muted); margin-top: 2px; }
+
+  footer { text-align: center; color: var(--muted); font-size: 0.75rem; padding: 16px 0; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<h1>📊 Carteira Previdenciária — Vinícius Figueiredo</h1>
+<p class="subtitle">Diagnóstico mensal automático · Atualizado em 25/06/2026 às 21:30</p>
+
+<!-- ALERT BANNER -->
+<div class="alert-banner">
+  <span class="icon">🚨</span>
+  <div class="msg">
+    <strong>Alerta crítico:</strong> Pilar <strong>Cambial/Dólar está 0% alocado</strong> (meta: 15%).
+    Desvio de <strong>-15 pontos percentuais</strong>. Prioridade máxima no próximo aporte.
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">💰 Patrimônio atual</div>
+    <div class="kpi-value" style="color:var(--blue)">R$ 23.968</div>
+    <div class="kpi-sub">Total investido</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">🎯 % da Meta</div>
+    <div class="kpi-value" style="color:var(--yellow)">0,8%</div>
+    <div class="kpi-sub">de R$ 3.000.000</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">📈 Renda atual estimada</div>
+    <div class="kpi-value" style="color:var(--green)">R$ 140/mês</div>
+    <div class="kpi-sub">Yield médio ~7% a.a.</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">🏁 Renda-meta</div>
+    <div class="kpi-value">R$ 15.000/mês</div>
+    <div class="kpi-sub">Patrimônio alvo: R$ 3M</div>
+  </div>
+  <div class="kpi alert">
+    <div class="kpi-label">⏳ Prazo estimado</div>
+    <div class="kpi-value" style="color:var(--red)">45,3 anos</div>
+    <div class="kpi-sub">Com aporte de R$ 1.000/mês</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">💸 Aporte atual</div>
+    <div class="kpi-value">R$ 1.000/mês</div>
+    <div class="kpi-sub">Precisa de R$ 6.447 p/ 20 anos</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">🏦 Saldo em caixa</div>
+    <div class="kpi-value" style="color:var(--teal)">R$ 370,21</div>
+    <div class="kpi-sub">Disponível na corretora</div>
+  </div>
+  <div class="kpi warn">
+    <div class="kpi-label">💼 Proventos a receber</div>
+    <div class="kpi-value" style="color:var(--yellow)">R$ 33,42</div>
+    <div class="kpi-sub">ITSA4 (ago/26) + CMIG4 futuros</div>
+  </div>
+</div>
+
+<!-- CHARTS ROW 1 -->
+<div class="charts-row">
+  <!-- Rosca: Alocação real por pilar -->
+  <div class="chart-card">
+    <div class="chart-title">Alocação real por pilar</div>
+    <div class="chart-wrap" style="height:230px">
+      <canvas id="chartRosca"></canvas>
+    </div>
+  </div>
+
+  <!-- Barras: Desvio por pilar -->
+  <div class="chart-card">
+    <div class="chart-title">Desvio por pilar (real vs. alvo)</div>
+    <div class="desvio-list" style="margin-top:10px">
+
+      <div class="desvio-item">
+        <label><span>Renda Fixa IPCA+</span><span style="color:var(--green)">+4,25pp</span></label>
+        <div class="desvio-bar-bg">
+          <div class="desvio-bar" style="width:28%;background:var(--green)"></div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:3px">39,25% real · 35% alvo</div>
+      </div>
+
+      <div class="desvio-item">
+        <label><span>Elétrico / Saneamento</span><span style="color:var(--green)">+3,18pp</span></label>
+        <div class="desvio-bar-bg">
+          <div class="desvio-bar" style="width:21%;background:var(--green)"></div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:3px">20,18% real · 17% alvo</div>
+      </div>
+
+      <div class="desvio-item">
+        <label><span>Ações Bancário</span><span style="color:var(--green)">+0,94pp</span></label>
+        <div class="desvio-bar-bg">
+          <div class="desvio-bar" style="width:6%;background:var(--green)"></div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:3px">13,94% real · 13% alvo</div>
+      </div>
+
+      <div class="desvio-item">
+        <label><span>FIIs (Papel + Tijolo)</span><span style="color:var(--yellow)">+4,93pp</span></label>
+        <div class="desvio-bar-bg">
+          <div class="desvio-bar" style="width:33%;background:var(--yellow)"></div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:3px">24,93% real · 20% alvo</div>
+      </div>
+
+      <div class="desvio-item">
+        <label><span>Cambial / Dólar</span><span style="color:var(--red)">-15pp ⚠️</span></label>
+        <div class="desvio-bar-bg">
+          <div class="desvio-bar" style="width:100%;background:var(--red)"></div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:3px">0% real · 15% alvo — CRÍTICO</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- PROJEÇÃO FULL WIDTH -->
+<div class="chart-full">
+  <div class="chart-title">Projeção de patrimônio até R$ 3.000.000 (taxa real 6% a.a.)</div>
+  <div class="chart-wrap" style="height:260px">
+    <canvas id="chartProjecao"></canvas>
+  </div>
+</div>
+
+<!-- SUGESTÃO DE COMPRAS -->
+<div class="suggestions">
+  <div class="sug-title">🛒 Módulo 2 — Sugestão de compras (junho/2026)</div>
+
+  <div class="sug-item">
+    <div class="sug-left">
+      <strong>IVVB11</strong>
+      <p>iShares S&P 500 ETF — Pilar Cambial/Dólar (-15pp, prioridade máxima)<br>
+      Comprar <strong>3 cotas</strong> · Cotação atual: R$ 432,58</p>
+    </div>
+    <div class="sug-right">
+      <div class="price">R$ 432,58</div>
+      <div class="total">Total: R$ 1.297,74</div>
+    </div>
+  </div>
+
+  <div class="saldo-row">
+    <div class="saldo-box">
+      <div class="lbl">Saldo disponível</div>
+      <div class="val" style="color:var(--teal)">R$ 1.370,21</div>
+      <div style="font-size:0.7rem;color:var(--muted)">Caixa R$370 + Aporte R$1.000</div>
+    </div>
+    <div class="saldo-box">
+      <div class="lbl">Saldo utilizado</div>
+      <div class="val" style="color:var(--blue)">R$ 1.297,74</div>
+      <div style="font-size:0.7rem;color:var(--muted)">3 cotas de IVVB11</div>
+    </div>
+    <div class="saldo-box">
+      <div class="lbl">Saldo restante</div>
+      <div class="val" style="color:var(--yellow)">R$ 72,47</div>
+      <div style="font-size:0.7rem;color:var(--muted)">Acumular para próximo aporte</div>
+    </div>
+  </div>
+
+  <p style="font-size:0.77rem;color:var(--muted);margin-top:12px">
+    ⚠️ <strong>Sobre ações na faixa R$12–15:</strong> ITSA4 @ R$ 13,37 está dentro da faixa,
+    mas o pilar bancário (13,94%) já supera o alvo (13%).
+    Nenhuma ação adicional recomendada este mês — foco total no IVVB11.
+  </p>
+</div>
+
+<!-- TABELA DE ATIVOS -->
+<div class="table-card">
+  <div class="chart-title" style="margin-bottom:12px">📋 Posição detalhada de ativos</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Ativo</th>
+        <th>Pilar</th>
+        <th>Posição (R$)</th>
+        <th>% Real</th>
+        <th>Qtd.</th>
+        <th>Último preço</th>
+        <th>Rentab.</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>NTN-B mai/2037</strong></td>
+        <td>Renda Fixa IPCA+</td>
+        <td>R$ 8.867,55</td>
+        <td>37,00%</td>
+        <td>2,15 títulos</td>
+        <td>—</td>
+        <td>—</td>
+        <td><span class="badge badge-green">✓ OK</span></td>
+      </tr>
+      <tr>
+        <td><strong>NTN-B mai/2035</strong></td>
+        <td>Renda Fixa IPCA+</td>
+        <td>R$ 539,68</td>
+        <td>2,25%</td>
+        <td>0,13 títulos</td>
+        <td>—</td>
+        <td>—</td>
+        <td><span class="badge badge-green">✓ OK</span></td>
+      </tr>
+      <tr>
+        <td><strong>SAPR11</strong></td>
+        <td>Elétrico/Saneamento</td>
+        <td>R$ 3.758,00</td>
+        <td>15,68%</td>
+        <td>100</td>
+        <td>R$ 37,58</td>
+        <td>-1,34%</td>
+        <td><span class="badge badge-green">✓ OK</span></td>
+      </tr>
+      <tr>
+        <td><strong>CMIG4</strong></td>
+        <td>Elétrico/Saneamento</td>
+        <td>R$ 1.079,00</td>
+        <td>4,50%</td>
+        <td>100</td>
+        <td>R$ 10,79</td>
+        <td>+0,09%</td>
+        <td><span class="badge badge-yellow">⚠ Preço abaixo R$12</span></td>
+      </tr>
+      <tr>
+        <td><strong>BBAS3</strong></td>
+        <td>Bancário</td>
+        <td>R$ 2.007,00</td>
+        <td>8,37%</td>
+        <td>100</td>
+        <td>R$ 20,07</td>
+        <td>+2,40%</td>
+        <td><span class="badge badge-green">✓ OK</span></td>
+      </tr>
+      <tr>
+        <td><strong>ITSA4</strong></td>
+        <td>Bancário</td>
+        <td>R$ 1.335,00</td>
+        <td>5,57%</td>
+        <td>100</td>
+        <td>R$ 13,35</td>
+        <td>+1,75%</td>
+        <td><span class="badge badge-green">✓ OK</span></td>
+      </tr>
+      <tr>
+        <td><strong>HSML11</strong></td>
+        <td>FIIs</td>
+        <td>R$ 4.665,10</td>
+        <td>19,46%</td>
+        <td>55 cotas</td>
+        <td>R$ 84,82</td>
+        <td>+8,87% c/prov.</td>
+        <td><span class="badge badge-yellow">⚠ Rentab. negativa bruta</span></td>
+      </tr>
+      <tr>
+        <td><strong>GARE11</strong></td>
+        <td>FIIs</td>
+        <td>R$ 1.310,54</td>
+        <td>5,47%</td>
+        <td>161 cotas</td>
+        <td>R$ 8,14</td>
+        <td>0%</td>
+        <td><span class="badge badge-yellow">⚠ Sem rentab. ainda</span></td>
+      </tr>
+      <tr style="background:#0f1117">
+        <td><strong>IVVB11</strong></td>
+        <td>Cambial/Dólar</td>
+        <td style="color:var(--red)">R$ 0</td>
+        <td style="color:var(--red)">0%</td>
+        <td>—</td>
+        <td>R$ 432,58</td>
+        <td>—</td>
+        <td><span class="badge badge-red">🚨 AUSENTE</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- PRÓXIMOS PASSOS -->
+<div class="steps">
+  <div class="chart-title" style="margin-bottom:12px">🎯 Módulo 3 — Próximos passos prioritários</div>
+
+  <div class="step">
+    <div class="step-num urgent">1</div>
+    <div class="step-text">
+      <strong>Comprar IVVB11 este mês (urgente)</strong>
+      <p>Adquirir 3 cotas de IVVB11 @ R$ 432,58 = R$ 1.297,74.
+      Pilar Cambial/Dólar está zerado há tempo — risco de desbalanceamento aumenta a cada mês.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num urgent">2</div>
+    <div class="step-text">
+      <strong>Aumentar aporte mensal — meta: R$ 2.937/mês para aposentar em 30 anos</strong>
+      <p>Com aporte atual de R$ 1.000/mês, o prazo é de 45 anos.
+      Para reduzir para 30 anos: R$ 2.937/mês. Para 20 anos: R$ 6.447/mês.
+      Qualquer incremento de renda deve ser direcionado ao aporte.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">3</div>
+    <div class="step-text">
+      <strong>Monitorar CMIG4 — cotação abaixo da faixa estratégica</strong>
+      <p>CMIG4 está em R$ 10,79, abaixo da faixa de referência (R$12–15).
+      Não comprar mais até que retorne à faixa. Avaliar se mantém ou realoca em EGIE3/TAEE11.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-num">4</div>
+    <div class="step-text">
+      <strong>Avaliar migração de NTN-B 2035 para NTN-B 2045</strong>
+      <p>A estratégia prevê preferência pelo Tesouro IPCA+ 2045.
+      O título 2035 (R$ 539,68) está próximo do vencimento relativo — considerar migração para alongar duration.</p>
+    </div>
+  </div>
+
+  <div style="margin-top:16px; padding:12px; background:#111827; border-radius:8px;">
+    <div style="font-size:0.8rem;font-weight:600;margin-bottom:8px;">📊 Projeção de patrimônio por prazo (aporte R$1.000/mês):</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:0.78rem;">
+      <div style="text-align:center;padding:8px;background:#1a1d27;border-radius:6px;">
+        <div style="color:var(--muted)">25% da meta</div>
+        <div style="font-weight:700;color:var(--yellow)">R$ 750K</div>
+        <div style="color:var(--muted)">em 24,5 anos</div>
+      </div>
+      <div style="text-align:center;padding:8px;background:#1a1d27;border-radius:6px;">
+        <div style="color:var(--muted)">50% da meta</div>
+        <div style="font-weight:700;color:var(--yellow)">R$ 1,5M</div>
+        <div style="color:var(--muted)">em 34,5 anos</div>
+      </div>
+      <div style="text-align:center;padding:8px;background:#1a1d27;border-radius:6px;">
+        <div style="color:var(--muted)">75% da meta</div>
+        <div style="font-weight:700;color:var(--yellow)">R$ 2,25M</div>
+        <div style="color:var(--muted)">em 40,8 anos</div>
+      </div>
+      <div style="text-align:center;padding:8px;background:#1a1d27;border-radius:6px;">
+        <div style="color:var(--muted)">Meta completa</div>
+        <div style="font-weight:700;color:var(--green)">R$ 3M</div>
+        <div style="color:var(--muted)">em 45,3 anos</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Dashboard gerado automaticamente em 25/06/2026 às 21:30 · Carteira Previdenciária — Vinícius Figueiredo<br>
+  Dados: PosicaoDetalhada.xlsx (Google Drive) · Cotações: B3 via WebSearch · Taxa real: 6% a.a.
+</footer>
+
+<script>
+// ─── Gráfico de Rosca ───────────────────────────────────────────
+const ctxRosca = document.getElementById('chartRosca').getContext('2d');
+new Chart(ctxRosca, {
+  type: 'doughnut',
+  data: {
+    labels: ['IPCA+ (39,25%)', 'Elétrico/San. (20,18%)', 'Bancário (13,94%)', 'FIIs (24,93%)', 'Cambial (0%)'],
+    datasets: [
+      {
+        label: 'Real',
+        data: [39.25, 20.18, 13.94, 24.93, 0],
+        backgroundColor: ['#3b82f6','#14b8a6','#a855f7','#f59e0b','#ef4444'],
+        borderColor: '#1a1d27',
+        borderWidth: 3,
+      },
+      {
+        label: 'Alvo',
+        data: [35, 17, 13, 20, 15],
+        backgroundColor: ['#3b82f644','#14b8a644','#a855f744','#f59e0b44','#ef444444'],
+        borderColor: '#1a1d27',
+        borderWidth: 3,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed}%` } }
+    },
+    cutout: '55%'
+  }
+});
+
+// ─── Gráfico de Projeção ─────────────────────────────────────────
+const ctxProj = document.getElementById('chartProjecao').getContext('2d');
+
+function gerarProjecao(pv, pmt, rAnual, anos) {
+  const r = Math.pow(1 + rAnual, 1/12) - 1;
+  const labels = [], valores = [];
+  let saldo = pv;
+  for (let m = 0; m <= anos * 12; m++) {
+    if (m % 12 === 0) { labels.push(2026 + m/12); valores.push(Math.round(saldo)); }
+    saldo = saldo * (1 + r) + pmt;
+  }
+  return { labels, valores };
+}
+
+const { labels, valores } = gerarProjecao(23967.92, 1000, 0.06, 46);
+const marcos = [750000, 1500000, 2250000, 3000000];
+const marcoColors = ['#f59e0b','#f59e0b','#f59e0b','#22c55e'];
+
+new Chart(ctxProj, {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'Patrimônio projetado',
+        data: valores,
+        borderColor: '#3b82f6',
+        backgroundColor: '#3b82f622',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 0,
+        pointHoverRadius: 4
+      },
+      ...marcos.map((m, i) => ({
+        label: `${['25%','50%','75%','Meta'][i]} — R$ ${(m/1000).toFixed(0)}K`,
+        data: labels.map(() => m),
+        borderColor: marcoColors[i],
+        borderDash: [5, 5],
+        borderWidth: 1,
+        pointRadius: 0,
+        fill: false
+      }))
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: R$ ${ctx.parsed.y.toLocaleString('pt-BR')}` } }
+    },
+    scales: {
+      x: { ticks: { color: '#64748b', maxTicksLimit: 10 }, grid: { color: '#1e2235' } },
+      y: {
+        ticks: {
+          color: '#64748b',
+          callback: v => v >= 1e6 ? `R$ ${(v/1e6).toFixed(1)}M` : `R$ ${(v/1e3).toFixed(0)}K`
+        },
+        grid: { color: '#1e2235' }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
